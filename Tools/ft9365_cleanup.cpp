@@ -12,6 +12,8 @@ struct Touch {
     Clock::time_point end=Clock::now()+std::chrono::seconds(20);
     bool active() { return Clock::now()<end; }
     bool wait() { usleep(50000); return active(); }
+    void releaseMatch() {}
+    void sampleIssue(unsigned) { puts("采样未通过"); }
     void down() { puts("检测到手指"); }
     void up() { puts("请抬起"); }
 };
@@ -49,6 +51,7 @@ int main(int argc, char **argv) {
         Touch ui;
         Bytes hit;
         if (!identify(s,ui,slots,hit) || (i && selected!=hit)) {puts("两次识别未确认同一槽，已停止。");return 1;}
+        ui.up();
         selected=hit;
     }
     puts("两次命中同一标识。删除这根手指可能影响 Windows Hello，无法撤销。\n确认仅删除此槽请输入 DELETE，其他输入取消。");

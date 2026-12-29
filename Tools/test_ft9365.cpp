@@ -24,8 +24,13 @@ struct UI {
     unsigned n = 0;
     bool active() { return true; }
     bool wait() { return true; }
-    void down() {}
-    void up() {}
+    bool contact=false;
+    std::string events;
+    void down() { assert(!contact); contact=true; events+="D"; }
+    void releaseMatch() { if (contact) up(); }
+    void sampleIssue(unsigned code) { assert(code==3); events+="S"; }
+    void refusal(const char *kind) { assert(contact); events+=kind; }
+    void up() { assert(contact); contact=false; events+="U"; }
     void progress(unsigned i) { assert(i == ++n); }
     void feedback(unsigned) { assert(false); }
 };
@@ -88,9 +93,10 @@ int main() {
     for (auto candidate : {id,old,Bytes(32,0)}) {
         Fake matcher;
         matcher.responses={packet(4,table),packet(4,{15}),packet(4,{}),packet(4,{0}),
-                           packet(4,{1}),packet(4,{1}),packet(4,{0,0}),packet(4,candidate)};
+                           packet(4,{1}),packet(4,{0,0}),packet(4,candidate)};
         Session<Fake> m{matcher,{}, {}};
         assert(identify(m,ui,{id},result)==(candidate==id));
+        ui.releaseMatch();
         assert(result==(candidate==id?id:Bytes{}));
     }
     for (int scenario=0;scenario<5;++scenario) {
@@ -98,28 +104,31 @@ int main() {
         for (int j=0;j<5;++j) {
             auto response=scenario==2 ? Bytes{} : (scenario==1 || j==0 ? packet(9,{}) : packet(4,id));
             fake.responses.insert(fake.responses.end(),{packet(4,table),packet(4,{15}),packet(4,{}),
-                packet(4,{1}),packet(4,{0}),packet(4,{1}),packet(4,{1}),packet(4,{0,0}),response});
+                packet(4,{1}),packet(4,{0}),packet(4,{1}),packet(4,{0,0}),response});
         }
         struct RetryUI : UI {bool live=true;bool active(){return live;} bool wait(){return live;}} retry;
         Session<Fake> link{fake,{}, {}};
         bool ok=matchTouches(link,retry,{id},result,[&]{++misses;},[&]{++opens;if(scenario==3)retry.live=false;return scenario!=4;});
         assert(ok==(scenario==0));assert(result==(ok?id:Bytes{}));
         assert(misses==(scenario==0?1:scenario==1?4:0));
-        assert(fake.sent.size()==(scenario==0?18:scenario==1?45:9));
+        assert(fake.sent.size()==(scenario==0?16:scenario==1?40:8));
+        if (scenario==0) assert(retry.events=="DchipUD");
+        retry.releaseMatch();
         if (scenario==3) assert(link.error.empty());
         assert(opens==(scenario==1?4:scenario==2?0:1));
     }
     {
-        Fake bounce;
-        bounce.responses={packet(4,table),packet(4,{15}),packet(4,{}),packet(4,{0}),
-            packet(4,{1}),packet(4,{0}),packet(4,{1}),packet(4,{1}),packet(4,{0,0}),packet(4,id)};
-        Session<Fake> link{bounce,{}, {}};
-        assert(identify(link,ui,{id},result) && result==id);
-        assert(std::count(bounce.sent.begin(),bounce.sent.end(),packet(0xa6,{}))==1);
-        struct StopUI:UI {int ticks=0;bool wait(){return ++ticks<3;}bool active(){return ticks<3;}} stop;
-        bounce.sent.clear(); Session<Fake> cancelled{bounce,{}, {}};
-        assert(!matchTouches(cancelled,stop,{id},result,[]{assert(false);},[]{assert(false);return false;}));
-        assert(cancelled.error.empty() && result.empty() && bounce.sent.size()==5);
+        for (int type=0;type<2;++type) {
+            Fake device;
+            device.responses={packet(4,table),packet(4,{15}),packet(4,{}),packet(4,{0}),packet(4,{1}),packet(4,{uint8_t(type?3:0),0})};
+            if (!type) device.responses.push_back(packet(4,old));
+            device.responses.insert(device.responses.end(),{packet(4,table),packet(4,{15}),packet(4,{}),packet(4,{1}),packet(4,{1}),packet(4,{0}),packet(4,{1}),packet(4,{0,0}),packet(4,id)});
+            Session<Fake> link{device,{}, {}}; UI retry;
+            assert(matchTouches(link,retry,{id},result,[&]{retry.events+="N";},[]{return true;}));
+            assert(result==id && retry.events==(type?"DSNUD":"DgalleryNUD"));
+            retry.releaseMatch(); assert(!retry.contact);
+            assert(std::count(device.sent.begin(),device.sent.end(),packet(0xa6,{}))==2);
+        }
     }
     struct EdgeUI {
         int presses=0, releases=0, rejected=0;

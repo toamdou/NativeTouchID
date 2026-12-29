@@ -125,18 +125,16 @@ template<class USB, class UI> bool identify(Session<USB> &s, UI &ui, const Slots
     bool lifted = false;
     while (ui.wait()) {
         if (!s.finger()) return false;
-        if (!s.reply[0]) { lifted = true; continue; }
+        if (!s.reply[0]) { ui.releaseMatch(); lifted = true; continue; }
         if (!lifted || !ui.active()) continue;
-        // Confirm stable contact one polling interval later. A bounce has no sample.
-        if (!ui.wait() || !ui.active()) return false;
-        if (!s.finger()) return false;
-        if (!s.reply[0]) continue;
-        if (!ui.active()) return false;
+        // Match the enrollment sequence: capture at the first fresh down edge.
+        // Keep the contact open across AA and close it on release or job end.
         ui.down();
-        const bool ok = s.exchange(0xa6, {}, 2);
-        ui.up();
-        if (!ok || !ui.active()) return false;
-        if (s.reply[0]) return s.fail("sample rejected");
+        if (!ui.active() || !s.exchange(0xa6, {}, 2) || !ui.active()) return false;
+        if (s.reply[0]) {
+            ui.sampleIssue(s.reply[0]);
+            return s.fail("sample rejected");
+        }
         if (!s.exchange(0xaa, {}, 32)) return false;
         if (!ui.active()) return s.fail("operation expired");
         if (!validID(s.reply)) return s.fail("empty identity");
@@ -158,6 +156,8 @@ bool matchTouches(Session<USB> &initial, UI &ui, const Slots &allowed, Bytes &ma
         Session<USB> attempt{initial.usb,{}, {}};
         if (identify(attempt,ui,allowed,matched)) return ui.active();
         if (!ui.active()) return false;
+        if (attempt.rejectedMatch) ui.refusal("chip");
+        else if (attempt.error=="identity outside gallery") ui.refusal("gallery");
         if (n==4 || (!attempt.rejectedMatch && attempt.error!="sample rejected" &&
             attempt.error!="identity outside gallery")) return initial.fail(attempt.error);
         if (!reopen()) return ui.active() ? initial.fail("match session ended") : false;

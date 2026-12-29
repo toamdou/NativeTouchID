@@ -35,8 +35,18 @@ struct UI {
     Clock::time_point deadline = Clock::now()+std::chrono::minutes(2);
     bool active() { return current==op && Clock::now()<deadline; }
     bool wait() { usleep(50000); return active(); }
-    void down() { if (active() && cb.onFingerDown) cb.onFingerDown(); }
-    void up() { if (cb.onFingerUp) cb.onFingerUp(); }
+    bool contact=false;
+    void down() { if (active() && cb.onFingerDown) { contact=true; cb.onFingerDown(); } }
+    void releaseMatch() { if (contact) { contact=false; up(); } }
+    ~UI() { releaseMatch(); }
+    void sampleIssue(unsigned code) {
+        os_log(OS_LOG_DEFAULT,"FT9365 capture rejected code=%{public}u",code);
+        feedback(code);
+    }
+    void refusal(const char *kind) {
+        os_log(OS_LOG_DEFAULT,"FT9365 refusal=%{public}s",kind);
+    }
+    void up() { contact=false; if (cb.onFingerUp) cb.onFingerUp(); }
     void feedback(unsigned code) {
         if (active() && cb.onCaptureFeedback) cb.onCaptureFeedback(op,
             code==2 ? NTIDCaptureFeedback::TooShort :
