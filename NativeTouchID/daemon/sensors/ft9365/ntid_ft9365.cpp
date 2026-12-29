@@ -2,6 +2,7 @@
 #include "ntid_ft9365.hpp"
 #include <chrono>
 #include <cstdio>
+#include <os/log.h>
 #include <unistd.h>
 
 namespace {
@@ -38,6 +39,7 @@ struct UI {
     void down() { if (active() && cb.onFingerDown) cb.onFingerDown(); }
     void up() { if (cb.onFingerUp) cb.onFingerUp(); }
     void feedback(unsigned code) {
+        os_log(OS_LOG_DEFAULT,"FT9365 sample feedback=%{public}u",code);
         if (active() && cb.onCaptureFeedback) cb.onCaptureFeedback(op,
             code==2 ? NTIDCaptureFeedback::TooShort : NTIDCaptureFeedback::PoorQuality);
     }
@@ -124,6 +126,7 @@ bool NTIDFt9365Sensor::startPresenceDetect(uint64_t id,std::string *err) {
     return schedule({Presence,id,{}},err);
 }
 bool NTIDFt9365Sensor::startMatch(uint64_t id,const std::vector<NTIDIdentityBlob> &gallery,bool extend,bool,std::string *err) {
+    os_log(OS_LOG_DEFAULT,"FT9365 match start extension=%{public}d candidates=%{public}u",int(extend),unsigned(gallery.size()));
     ft9365::Slots ids;
     for (auto &g:gallery) {
         auto key=deviceID(g.data);
@@ -165,6 +168,7 @@ void NTIDFt9365Sensor::worker() {
             const auto &g=job.gallery.front();
             ok=extendEnrollment(s,ui,deviceID(g.data),[&](bool matched) {
                 if (!ui.active()) return;
+                os_log(OS_LOG_DEFAULT,"FT9365 extension hit=%{public}d",int(matched));
                 if (matched) {
                     if (callbacks_.onMatchResult) callbacks_.onMatchResult(job.id,g.uid,g.uuid,nullptr);
                 } else if (callbacks_.onNoMatch) callbacks_.onNoMatch(job.id);
@@ -184,6 +188,7 @@ void NTIDFt9365Sensor::worker() {
             if (down) ui.up();
         }
         usb.close();
+        if (!ok && !s.error.empty()) os_log_error(OS_LOG_DEFAULT,"FT9365 mode=%{public}d stopped: %{public}s",int(job.mode),s.error.c_str());
         if (!ok && callbacks_.onLog) callbacks_.onLog("FT9365 stopped: "+s.error);
         if (!job.id) continue;
         auto expected=job.id;

@@ -122,7 +122,7 @@ int main() {
     ext.responses={packet(4,table),packet(4,{15}),packet(4,{}),packet(4,{1}),
                    packet(4,{0}),packet(4,{1}),packet(4,{1,0})};
     for (auto candidate : {id,old,Bytes(32,0),id,id}) {
-        ext.responses.insert(ext.responses.end(),{packet(4,{1}),packet(4,{1}),packet(4,{0}),
+        ext.responses.insert(ext.responses.end(),{packet(4,{}),packet(4,{1}),packet(4,{1}),packet(4,{0}),
             packet(4,{1}),packet(4,{0,0}),packet(4,candidate)});
     }
     Fake broken=ext;
@@ -137,11 +137,11 @@ int main() {
     assert(ext.sent.size()==ext.responses.size());
     for (auto failure : std::vector<Bytes>{{},packet(9,{})}) {
         broken.sent.clear();
-        broken.responses[12]=failure;
+        broken.responses[13]=failure;
         Session<Fake> stop{broken,{}, {}};
         EdgeUI failed;
         assert(!extendEnrollment(stop,failed,id,[](bool){assert(false);}));
-        assert(broken.sent.size()==13 && failed.presses==failed.releases);
+        assert(broken.sent.size()==14 && failed.presses==failed.releases);
     }
     puts("FT9365 MoC framing, extension touches, cancellation and stop-on-failure PASS");
 }

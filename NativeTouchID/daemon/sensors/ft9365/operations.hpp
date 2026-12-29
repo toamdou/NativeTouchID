@@ -93,6 +93,8 @@ bool extendEnrollment(Link &s, UI &ui, const Bytes &target, Report report) {
         }
         ui.up();
         if (!ok) return false;
+        // As in the device's identify flow, release before the next scan.
+        if (ui.active() && !s.exchange(0x82,{0x78},0)) return false;
     }
     return true;
 }

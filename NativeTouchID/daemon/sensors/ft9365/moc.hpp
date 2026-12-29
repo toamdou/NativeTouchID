@@ -46,7 +46,7 @@ template<class USB> struct Session {
         if (frame < 5 || n > rx.size() || rx[0] != 2 || n < frame || n > frame+1 ||
             rx[frame-1] != bcc(rx, frame-1)) return fail("invalid reply framing or BCC cmd=" +
                 std::to_string(cmd) + " n=" + std::to_string(n) + " frame=" + std::to_string(frame));
-        if (rx[3] != 4) return fail("status " + std::to_string(rx[3]));
+        if (rx[3] != 4) return fail("cmd="+std::to_string(cmd)+" status " + std::to_string(rx[3]));
         if (frame != want+5 && !(cmd==0x30 && frame>5 && frame<=want+5)) return fail("unexpected payload length cmd=" + std::to_string(cmd) +
             " n=" + std::to_string(n) + " payload=" + std::to_string(frame-5));
         reply.assign(rx.begin()+4, rx.begin()+frame-1);
