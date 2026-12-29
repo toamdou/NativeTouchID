@@ -127,6 +127,11 @@ template<class USB, class UI> bool identify(Session<USB> &s, UI &ui, const Slots
         if (!s.finger()) return false;
         if (!s.reply[0]) { lifted = true; continue; }
         if (!lifted || !ui.active()) continue;
+        // Confirm stable contact one polling interval later. A bounce has no sample.
+        if (!ui.wait() || !ui.active()) return false;
+        if (!s.finger()) return false;
+        if (!s.reply[0]) continue;
+        if (!ui.active()) return false;
         ui.down();
         const bool ok = s.exchange(0xa6, {}, 2);
         ui.up();
@@ -152,9 +157,11 @@ bool matchTouches(Session<USB> &initial, UI &ui, const Slots &allowed, Bytes &ma
     for (unsigned n=0; n<5 && ui.active(); ++n) {
         Session<USB> attempt{initial.usb,{}, {}};
         if (identify(attempt,ui,allowed,matched)) return ui.active();
-        if (!ui.active() || n==4 || (!attempt.rejectedMatch && attempt.error!="sample rejected" &&
+        if (!ui.active()) return false;
+        if (n==4 || (!attempt.rejectedMatch && attempt.error!="sample rejected" &&
             attempt.error!="identity outside gallery")) return initial.fail(attempt.error);
-        if (!reopen() || !ui.active()) return initial.fail("match session ended");
+        if (!reopen()) return ui.active() ? initial.fail("match session ended") : false;
+        if (!ui.active()) return false;
         report();
     }
     return false;
