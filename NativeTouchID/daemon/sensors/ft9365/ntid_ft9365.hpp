@@ -30,7 +30,7 @@ public:
     void handleWake() override;
     void onIdentityRemoved(uint32_t,const uint8_t[16],const std::vector<uint8_t> &) override;
 private:
-    enum Mode { Enroll, Match, Presence, Remove };
+    enum Mode { Enroll, Match, Extend, Presence, Remove };
     struct Job { Mode mode; uint64_t id; std::vector<NTIDIdentityBlob> gallery; };
     bool schedule(Job job,std::string *);
     void worker();

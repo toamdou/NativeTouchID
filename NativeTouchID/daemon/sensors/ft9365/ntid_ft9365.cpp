@@ -123,14 +123,15 @@ bool NTIDFt9365Sensor::startEnroll(uint64_t id,uint32_t,const uint8_t[16],std::s
 bool NTIDFt9365Sensor::startPresenceDetect(uint64_t id,std::string *err) {
     return schedule({Presence,id,{}},err);
 }
-bool NTIDFt9365Sensor::startMatch(uint64_t id,const std::vector<NTIDIdentityBlob> &gallery,bool,bool,std::string *err) {
+bool NTIDFt9365Sensor::startMatch(uint64_t id,const std::vector<NTIDIdentityBlob> &gallery,bool extend,bool,std::string *err) {
     ft9365::Slots ids;
     for (auto &g:gallery) {
         auto key=deviceID(g.data);
         if (key.empty() || !ids.insert(key).second) return reject(err,"invalid FT9365 gallery");
     }
     if (ids.empty()) return reject(err,"no enrolled FT9365 identity");
-    return schedule({Match,id,gallery},err);
+    if (extend && ids.size()!=1) return reject(err,"ambiguous extension target");
+    return schedule({extend ? Extend : Match,id,gallery},err);
 }
 void NTIDFt9365Sensor::onIdentityRemoved(uint32_t,const uint8_t[16],const std::vector<uint8_t> &blob) {
     if (deviceID(blob).empty()) return;
@@ -160,6 +161,14 @@ void NTIDFt9365Sensor::worker() {
             ok=inventory(s,stored) && stored.count(key) && s.exchange(0xa8,key,0);
         } else if (ok && job.mode==Enroll) {
             ok=enroll(s,ui,result);
+        } else if (ok && job.mode==Extend) {
+            const auto &g=job.gallery.front();
+            ok=extendEnrollment(s,ui,deviceID(g.data),[&](bool matched) {
+                if (!ui.active()) return;
+                if (matched) {
+                    if (callbacks_.onMatchResult) callbacks_.onMatchResult(job.id,g.uid,g.uuid,nullptr);
+                } else if (callbacks_.onNoMatch) callbacks_.onNoMatch(job.id);
+            });
         } else if (ok && job.mode==Match) {
             Slots allowed;
             for (auto &g:job.gallery) allowed.insert(deviceID(g.data));
@@ -182,6 +191,8 @@ void NTIDFt9365Sensor::worker() {
         if (job.mode==Enroll) {
             if (ok && callbacks_.onEnrollCompleted) callbacks_.onEnrollCompleted(job.id,record(result));
             else if (!ok && callbacks_.onEnrollFailed) callbacks_.onEnrollFailed(job.id,s.error);
+        } else if (job.mode==Extend) {
+            if (callbacks_.onNoMatch) callbacks_.onNoMatch(job.id);
         } else if (job.mode==Match) {
             if (!ok) { if (callbacks_.onNoMatch) callbacks_.onNoMatch(job.id); continue; }
             for (auto &g:job.gallery) if (deviceID(g.data)==result && callbacks_.onMatchResult) {

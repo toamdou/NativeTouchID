@@ -68,6 +68,35 @@ template<class USB, class UI> bool enroll(Session<USB> &s, UI &ui, Bytes &create
     created = id;
     return true;
 }
+// Each extension touch needs its own release, capture and positive device ID.
+// Transport/protocol errors end the operation. Never repeat a failed exchange.
+template<class Link, class UI, class Report>
+bool extendEnrollment(Link &s, UI &ui, const Bytes &target, Report report) {
+    if (!validID(target)) return s.fail("invalid extension target");
+    Slots stored;
+    if (!inventory(s,stored) || !stored.count(target)) return s.fail("missing extension target");
+    if (!ui.active() || !s.begin()) return false;
+    bool lifted=false;
+    while (ui.wait()) {
+        if (!s.finger()) return false;
+        if (!s.reply[0]) { lifted=true; continue; }
+        if (!lifted || !ui.active()) continue;
+        lifted=false;
+        ui.down();
+        bool ok=s.exchange(0xa6,{},2);
+        if (ok && ui.active()) {
+            if (s.reply[0]) ui.feedback(s.reply[0]);
+            else {
+                ok=s.exchange(0xaa,{},32);
+                if (ok && ui.active()) report(s.reply==target);
+            }
+        }
+        ui.up();
+        if (!ok) return false;
+    }
+    return true;
+}
+
 template<class USB, class UI> bool identify(Session<USB> &s, UI &ui, const Slots &allowed, Bytes &matched) {
     matched.clear();
     Slots stored;

@@ -109,5 +109,39 @@ int main() {
         assert(identify(m,ui,{id},result)==(candidate==id));
         assert(result==(candidate==id?id:Bytes{}));
     }
-    puts("FT9365 MoC framing and stop-on-failure PASS");
+    struct EdgeUI {
+        int presses=0, releases=0, rejected=0;
+        bool cancelled=false;
+        bool active() {return !cancelled;}
+        bool wait() {return active();}
+        void down() {++presses;}
+        void up() {++releases;}
+        void feedback(unsigned) {++rejected;}
+    } edge;
+    Fake ext;
+    ext.responses={packet(4,table),packet(4,{15}),packet(4,{}),packet(4,{1}),
+                   packet(4,{0}),packet(4,{1}),packet(4,{1,0})};
+    for (auto candidate : {id,old,Bytes(32,0),id,id}) {
+        ext.responses.insert(ext.responses.end(),{packet(4,{1}),packet(4,{1}),packet(4,{0}),
+            packet(4,{1}),packet(4,{0,0}),packet(4,candidate)});
+    }
+    Fake broken=ext;
+    Session<Fake> edges{ext,{}, {}};
+    std::vector<bool> hits;
+    assert(extendEnrollment(edges,edge,id,[&](bool hit){
+        hits.push_back(hit);
+        if (hits.size()==5) edge.cancelled=true;
+    }));
+    assert(hits==std::vector<bool>({true,false,false,true,true}));
+    assert(edge.presses==6 && edge.releases==6 && edge.rejected==1);
+    assert(ext.sent.size()==ext.responses.size());
+    for (auto failure : std::vector<Bytes>{{},packet(9,{})}) {
+        broken.sent.clear();
+        broken.responses[12]=failure;
+        Session<Fake> stop{broken,{}, {}};
+        EdgeUI failed;
+        assert(!extendEnrollment(stop,failed,id,[](bool){assert(false);}));
+        assert(broken.sent.size()==13 && failed.presses==failed.releases);
+    }
+    puts("FT9365 MoC framing, extension touches, cancellation and stop-on-failure PASS");
 }
