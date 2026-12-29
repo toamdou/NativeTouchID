@@ -11,6 +11,7 @@
 // on real hardware; recovery requires a reboot. NTIDUSBDevice never resets.
 
 #include "ntid_ft9365.hpp"
+#include "moc.hpp"
 
 #include <algorithm>
 #include <chrono>
@@ -619,6 +620,10 @@ bool NTIDFt9365Sensor::captureFrame(NTIDGrayFrame &frameOut, bool &weakContactOu
 bool NTIDFt9365Sensor::open(const NTIDSensorInitOptions &options,
                             const NTIDSensorCallbacks &callbacks,
                             std::string *errorOut) {
+    if (options.matchedProductID == 0 || isFt9365PID(options.matchedProductID)) {
+        if (errorOut) *errorOut = "FT9365 authentication unavailable during MoC validation";
+        return false;
+    }
     close();
     initOpts_ = options;
     callbacks_ = callbacks;
@@ -911,6 +916,32 @@ bool NTIDFt9365Sensor::runStandaloneTool(const std::string &tool,
     if (tool == "probe" || tool == "status" || tool == "version" || tool == "info")
         return probeHardwareSummary(outputOut, errorOut);
 
+    if (tool == "moc-idle" || tool == "moc-once") {
+        NTIDUSBDevice usb;
+        if (!usb.open(kFt9365VendorID, 0x1579, kFt9365Interface, kFt9365EpOut, kFt9365EpIn, errorOut)) return false;
+        ft9365::Session<NTIDUSBDevice> session{usb, {}, {}};
+        const auto end = std::chrono::steady_clock::now() + std::chrono::seconds(15);
+        bool prompted = false;
+        bool ok = tool == "moc-idle" ? session.begin() && session.finger() : session.captureOnce([&] {
+            if (!prompted) {
+                fprintf(stderr, "请现在按一次指纹传感器，随后抬起。\n");
+                prompted = true;
+            }
+            usleep(50000);
+            return std::chrono::steady_clock::now() < end;
+        });
+        usb.close();
+        if (!ok) {
+            if (errorOut) *errorOut = session.error;
+            return false;
+        }
+        outputOut = tool == "moc-idle" ? "id2=" + std::to_string(session.reply[0]) :
+            "MoC capture response accepted, remain=" + std::to_string(session.reply[1]);
+        return true;
+    }
+    if (errorOut) *errorOut = "legacy FT9365 experiments disabled";
+    return false;
+#if 0
     if (tool == "idle8b") {
         // No-finger SRAM readability probe: perturb -> 0x8B idle; then
         // trigger 0x3B{02,00} idle -> 0x8B again. Health-checks between.
@@ -2635,4 +2666,5 @@ bool NTIDFt9365Sensor::runStandaloneTool(const std::string &tool,
     outputOut = buf;
     tmp.shutdownHardware();
     return true;
+#endif
 }

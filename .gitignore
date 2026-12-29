@@ -3,6 +3,7 @@ DerivedData
 xcuserdata
 *.xcworkspace
 build/
+/build-ft9365/
 /MacKernelSDK
 /Lilu.kext
 __pycache__/

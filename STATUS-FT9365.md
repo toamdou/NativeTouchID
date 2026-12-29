@@ -1,5 +1,15 @@
 # FT9365 指纹适配进度与阻塞问题
 
+## 2026-12-29 二次核对，以下更正优先于旧记录
+
+Windows DLL 的 `ThreadProc` 在 RVA `e982` 写入小端 16 位值 2，`e989` 发送 `3B 02 00`。随后释放锁并返回状态循环。`e9d6` 的 `A6` 成功路径在 `eb82` 将两字节交给 `1e94` 打包。没有发现固定等待或接着读取 SRAM 的调用。`6048` 的直接调用点在 `55cc`，属于另一条路径。2789 ms 是观测值，重置原因未证实。
+
+[libfprint 的对应实现](https://gitlab.freedesktop.org/libfprint/libfprint/-/blob/master/libfprint/drivers/focaltech_moc/focaltech_moc.c) 明列 2808:1579，识别阶段的 `80` 只有一个参数 `02`，省去 `3B`。`A6` 回传错误和剩余次数，不是像素。仅检验采集状态，不能证明身份匹配。没有采用上游 USB reset。
+
+`--tool moc-idle` 仅读取次数、摄动和单字节 id2。`--tool moc-once` 要求初始无触摸，仅一次上升沿，失败即终止。均不注册、删除、读取模板或保存图像。旧抓图工具和认证入口已停用，不要安装。下文为历史实验记录，旧命令不再适用。
+
+离线测试使用 `clang++ -std=c++17 Tools/test_ft9365.cpp -o build-ft9365/test && build-ft9365/test`，先创建输出目录。
+
 > 记录日期：2026-12-29。目标：给 Xingyao 14（Radeon 780M，macOS 26.7.6）的内置 FocalTech
 > FT9365 指纹模块（USB `2808:1579`）做 NativeTouchID 移植，最终在系统设置里完成 Touch ID
 > 注册、sudo PAM、锁屏解锁。本文只记录事实与已排除的假设，不含下一步的执行承诺。
