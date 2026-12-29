@@ -119,9 +119,12 @@ bool runExtension(Session<USB> &initial, UI &ui, const Bytes &target, Report rep
 template<class USB, class UI> bool identify(Session<USB> &s, UI &ui, const Slots &allowed, Bytes &matched) {
     matched.clear();
     Slots stored;
-    if (allowed.empty() || !inventory(s, stored)) return false;
+    // FT MoC has distinct open and identify phases. Only issue the second
+    // release after the first completed and the inventory was validated.
+    if (allowed.empty() || !ui.active() || !s.begin()) return false;
+    if (!ui.active() || !inventory(s, stored)) return false;
     for (const auto &id : allowed) if (!stored.count(id)) return s.fail("missing device identity");
-    if (!s.begin()) return false;
+    if (!ui.active() || !s.exchange(0x82,{0x78},0)) return false;
     bool lifted = false;
     while (ui.wait()) {
         if (!s.finger()) return false;

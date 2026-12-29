@@ -90,12 +90,28 @@ int main() {
     changed.responses={device.responses.front()};
     Session<Fake> mismatch{changed,{}, {}};
     assert(!removeOne(mismatch,{old,id},id) && changed.sent.size()==1);
+    for (int failed=0;failed<4;++failed) {
+        Fake bad;
+        bad.responses={packet(4,{15}),packet(4,{}),packet(4,table),packet(4,{})};
+        bad.responses[failed]={};
+        Session<Fake> link{bad,{}, {}};
+        assert(!matchTouches(link,ui,{id},result,[]{assert(false);},[]{assert(false);return false;}));
+        assert(result.empty() && bad.sent.size()==size_t(failed+1));
+    }
+    {
+        Fake empty;
+        empty.responses={packet(4,{15}),packet(4,{}),packet(4,Bytes(330,0))};
+        Session<Fake> link{empty,{}, {}};
+        assert(!identify(link,ui,{id},result) && result.empty() && empty.sent.size()==3);
+    }
     for (auto candidate : {id,old,Bytes(32,0)}) {
         Fake matcher;
-        matcher.responses={packet(4,table),packet(4,{15}),packet(4,{}),packet(4,{0}),
+        matcher.responses={packet(4,{15}),packet(4,{}),packet(4,table),packet(4,{}),packet(4,{0}),
                            packet(4,{1}),packet(4,{0,0}),packet(4,candidate)};
         Session<Fake> m{matcher,{}, {}};
         assert(identify(m,ui,{id},result)==(candidate==id));
+        assert(matcher.sent[0]==packet(0xa5,{}) && matcher.sent[1]==packet(0x82,{0x78}));
+        assert(matcher.sent[2]==packet(0xab,{}) && matcher.sent[3]==packet(0x82,{0x78}));
         ui.releaseMatch();
         assert(result==(candidate==id?id:Bytes{}));
     }
@@ -103,7 +119,7 @@ int main() {
         Fake fake; fake.responses.clear(); int misses=0,opens=0;
         for (int j=0;j<5;++j) {
             auto response=scenario==2 ? Bytes{} : (scenario==1 || j==0 ? packet(9,{}) : packet(4,id));
-            fake.responses.insert(fake.responses.end(),{packet(4,table),packet(4,{15}),packet(4,{}),
+            fake.responses.insert(fake.responses.end(),{packet(4,{15}),packet(4,{}),packet(4,table),packet(4,{}),
                 packet(4,{1}),packet(4,{0}),packet(4,{1}),packet(4,{0,0}),response});
         }
         struct RetryUI : UI {bool live=true;bool active(){return live;} bool wait(){return live;}} retry;
@@ -111,7 +127,7 @@ int main() {
         bool ok=matchTouches(link,retry,{id},result,[&]{++misses;},[&]{++opens;if(scenario==3)retry.live=false;return scenario!=4;});
         assert(ok==(scenario==0));assert(result==(ok?id:Bytes{}));
         assert(misses==(scenario==0?1:scenario==1?4:0));
-        assert(fake.sent.size()==(scenario==0?16:scenario==1?40:8));
+        assert(fake.sent.size()==(scenario==0?18:scenario==1?45:9));
         if (scenario==0) assert(retry.events=="DchipUD");
         retry.releaseMatch();
         if (scenario==3) assert(link.error.empty());
@@ -120,9 +136,9 @@ int main() {
     {
         for (int type=0;type<2;++type) {
             Fake device;
-            device.responses={packet(4,table),packet(4,{15}),packet(4,{}),packet(4,{0}),packet(4,{1}),packet(4,{uint8_t(type?3:0),0})};
+            device.responses={packet(4,{15}),packet(4,{}),packet(4,table),packet(4,{}),packet(4,{0}),packet(4,{1}),packet(4,{uint8_t(type?3:0),0})};
             if (!type) device.responses.push_back(packet(4,old));
-            device.responses.insert(device.responses.end(),{packet(4,table),packet(4,{15}),packet(4,{}),packet(4,{1}),packet(4,{1}),packet(4,{0}),packet(4,{1}),packet(4,{0,0}),packet(4,id)});
+            device.responses.insert(device.responses.end(),{packet(4,{15}),packet(4,{}),packet(4,table),packet(4,{}),packet(4,{1}),packet(4,{1}),packet(4,{0}),packet(4,{1}),packet(4,{0,0}),packet(4,id)});
             Session<Fake> link{device,{}, {}}; UI retry;
             assert(matchTouches(link,retry,{id},result,[&]{retry.events+="N";},[]{return true;}));
             assert(result==id && retry.events==(type?"DSNUD":"DgalleryNUD"));
