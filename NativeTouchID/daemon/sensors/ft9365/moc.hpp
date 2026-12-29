@@ -36,16 +36,20 @@ template<class USB> struct Session {
         reply.clear();
         std::string reason;
         if (!usb.bulkWrite(tx.data(), tx.size(), 1500, &reason)) return fail(reason);
-        Bytes rx(want + 5);
+        // This firmware can append one transport byte after the frame BCC.
+        Bytes rx((want + 6 + 63) & ~size_t(63));
         size_t n = 0;
         bool timeout = false;
         if (!usb.bulkRead(rx.data(), rx.size(), n, 3500, &timeout, &reason))
-            return fail(timeout ? "USB read timeout" : reason);
-        if (n < 5 || n > rx.size() || rx[0] != 2 || n != 4u + rx[1]*256u + rx[2] ||
-            rx[n-1] != bcc(rx, n-1)) return fail("invalid reply framing or BCC");
+            return fail("cmd=" + std::to_string(cmd) + (timeout ? " USB read timeout" : " " + reason));
+        const size_t frame = 4u + rx[1]*256u + rx[2];
+        if (frame < 5 || n > rx.size() || rx[0] != 2 || n < frame || n > frame+1 ||
+            rx[frame-1] != bcc(rx, frame-1)) return fail("invalid reply framing or BCC cmd=" +
+                std::to_string(cmd) + " n=" + std::to_string(n) + " frame=" + std::to_string(frame));
         if (rx[3] != 4) return fail("status " + std::to_string(rx[3]));
-        if (n != rx.size()) return fail("unexpected payload length");
-        reply.assign(rx.begin()+4, rx.end()-1);
+        if (frame != want+5) return fail("unexpected payload length cmd=" + std::to_string(cmd) +
+            " n=" + std::to_string(n) + " payload=" + std::to_string(frame-5));
+        reply.assign(rx.begin()+4, rx.begin()+frame-1);
         return true;
     }
     bool begin() {

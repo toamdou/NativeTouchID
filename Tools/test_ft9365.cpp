@@ -24,6 +24,10 @@ int main() {
     Fake f;
     Session<Fake> s{f, {}, {}};
     assert(s.captureOnce([] {return true;}));
+    Fake padded;
+    for (auto &b : padded.responses) b.push_back(0xff);
+    Session<Fake> z{padded, {}, {}};
+    assert(z.captureOnce([] {return true;}) && z.reply.size() == 2);
     assert(f.sent == std::vector<Bytes>({{2,0,1,0xa5,0xa4},{2,0,2,0x82,0x78,0xf8},
         {2,0,2,0x80,2,0x80},{2,0,2,0x80,2,0x80},{2,0,1,0xa6,0xa7}}));
     for (size_t i = 0; i < 5; ++i) {
