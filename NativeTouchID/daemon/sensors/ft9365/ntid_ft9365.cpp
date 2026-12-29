@@ -167,6 +167,9 @@ void NTIDFt9365Sensor::worker() {
         } else if (ok && job.mode==Enroll) {
             ok=enroll(s,ui,result);
         } else if (ok && job.mode==Extend) {
+            // BiometricKit cancels extension explicitly. Do not expire an
+            // active sheet just because its user needed more time.
+            ui.deadline=Clock::time_point::max();
             const auto &g=job.gallery.front();
             ok=runExtension(s,ui,deviceID(g.data),[&](bool matched) {
                 if (!ui.active()) return;

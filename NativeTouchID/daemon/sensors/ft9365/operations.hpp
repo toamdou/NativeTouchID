@@ -103,15 +103,13 @@ bool extendEnrollment(Link &s, UI &ui, const Bytes &target, Report report) {
 // accept another sample after a new session observes a release and press.
 template<class USB, class UI, class Report, class Reopen>
 bool runExtension(Session<USB> &initial, UI &ui, const Bytes &target, Report report, Reopen reopen) {
-    unsigned consecutive=0;
     while (ui.active()) {
         Session<USB> attempt{initial.usb,{}, {}};
-        bool ok=extendEnrollment(attempt,ui,target,[&](bool hit){
-            consecutive=0;
-            report(hit);
-        });
+        bool ok=extendEnrollment(attempt,ui,target,report);
         if (ok || !ui.active()) return true;
-        if (!attempt.rejectedMatch || ++consecutive>=3) return initial.fail(attempt.error);
+        if (!attempt.rejectedMatch) return initial.fail(attempt.error);
+        // The system owns the lifetime of extend-enroll. A rejected touch
+        // closes only its own session, never the pending UI operation.
         ui.feedback(1);
         if (!reopen()) return initial.fail("extension session ended");
     }

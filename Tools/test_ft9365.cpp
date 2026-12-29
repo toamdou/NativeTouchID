@@ -143,7 +143,7 @@ int main() {
         assert(!extendEnrollment(stop,failed,id,[](bool){assert(false);}));
         assert(broken.sent.size()==14 && failed.presses==failed.releases);
     }
-    for (int attempts : {1,3}) {
+    for (int attempts : {1,3,12}) {
         Fake retry;
         retry.responses.clear();
         for (int i=0;i<attempts+1;++i) {
@@ -155,8 +155,23 @@ int main() {
         int reopens=0, accepted=0;
         bool ok=runExtension(link,sample,id,[&](bool hit){assert(hit); ++accepted; sample.cancelled=true;},
             [&]{++reopens;return true;});
-        assert(ok==(attempts==1) && accepted==int(ok));
-        assert(reopens==(ok?1:2) && retry.sent.size()==size_t((reopens+1)*8));
+        assert(ok && accepted==1 && sample.rejected==attempts);
+        assert(reopens==attempts && retry.sent.size()==size_t((reopens+1)*8));
+        retry.sent.clear();
+        EdgeUI cancelled;
+        Session<Fake> cancelledLink{retry,{}, {}};
+        assert(!runExtension(cancelledLink,cancelled,id,[](bool){assert(false);},
+            [&]{cancelled.cancelled=true;return false;}));
+        assert(retry.sent.size()==8);
+        for (auto bad : std::vector<Bytes>{{},packet(8,{}),packet(9,{})}) {
+            retry.sent.clear();
+            size_t where=bad==packet(9,{})?6:7;
+            retry.responses[where]=bad;
+            Session<Fake> fault{retry,{}, {}};
+            EdgeUI failed;
+            assert(!runExtension(fault,failed,id,[](bool){assert(false);},[]{assert(false);return false;}));
+            assert(retry.sent.size()==where+1);
+        }
     }
     puts("FT9365 MoC framing, extension touches, cancellation and stop-on-failure PASS");
 }
