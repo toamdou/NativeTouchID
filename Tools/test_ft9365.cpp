@@ -93,6 +93,14 @@ int main() {
     Session<Fake> op{device,{}, {}};
     assert(enroll(op,ui,result) && result==id && ui.n==16);
     assert(device.sent[device.sent.size()-2]==packet(0xa3,id));
+    Fake erase;
+    erase.responses={packet(4,table),packet(4,{}),device.responses.front()};
+    Session<Fake> cleanup{erase,{}, {}};
+    assert(removeOne(cleanup,{id,old},id) && erase.sent[1]==packet(0xa8,id));
+    Fake changed;
+    changed.responses={device.responses.front()};
+    Session<Fake> mismatch{changed,{}, {}};
+    assert(!removeOne(mismatch,{old,id},id) && changed.sent.size()==1);
     for (auto candidate : {id,old,Bytes(32,0)}) {
         Fake matcher;
         matcher.responses={packet(4,table),packet(4,{15}),packet(4,{}),packet(4,{0}),

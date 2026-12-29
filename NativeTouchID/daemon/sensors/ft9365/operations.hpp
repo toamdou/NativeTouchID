@@ -20,6 +20,16 @@ template<class USB> bool inventory(Session<USB> &s, Slots &slots) {
     return true;
 }
 
+template<class USB> bool removeOne(Session<USB> &s, Slots expected, const Bytes &id) {
+    Slots current;
+    if (!validID(id) || !expected.count(id)) return s.fail("unconfirmed slot");
+    if (!inventory(s,current) || expected!=current) return s.fail("inventory changed before deletion");
+    if (!s.exchange(0xa8,id,0)) return false;
+    expected.erase(id);
+    if (!inventory(s,current) || expected!=current) return s.fail("deletion not confirmed");
+    return true;
+}
+
 // UI supplies a bounded, cancellable delay and progress callbacks. Never
 // write the shared Windows metadata table or issue a device-wide erase.
 template<class USB, class UI> bool enroll(Session<USB> &s, UI &ui, Bytes &created) {
