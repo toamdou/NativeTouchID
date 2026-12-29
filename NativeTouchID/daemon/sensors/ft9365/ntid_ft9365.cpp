@@ -1,7 +1,6 @@
 // NativeTouchID — FT9365 2808:1579. Never reset, clear stalls or replay writes.
 #include "ntid_ft9365.hpp"
 #include <chrono>
-#include <cstdio>
 #include <os/log.h>
 #include <unistd.h>
 
@@ -39,7 +38,6 @@ struct UI {
     void down() { if (active() && cb.onFingerDown) cb.onFingerDown(); }
     void up() { if (cb.onFingerUp) cb.onFingerUp(); }
     void feedback(unsigned code) {
-        os_log(OS_LOG_DEFAULT,"FT9365 sample feedback=%{public}u",code);
         if (active() && cb.onCaptureFeedback) cb.onCaptureFeedback(op,
             code==2 ? NTIDCaptureFeedback::TooShort :
             (code==3 || code==4) ? NTIDCaptureFeedback::InsufficientArea :
@@ -73,24 +71,10 @@ bool NTIDFt9365Sensor::probeHardwareSummary(std::string &out,std::string *err) c
     }
     return true;
 }
-bool NTIDFt9365Sensor::runStandaloneTool(const std::string &tool,const std::string &arg,
+bool NTIDFt9365Sensor::runStandaloneTool(const std::string &tool,const std::string &,
                                          std::string &out,std::string *err) const {
     if (tool=="probe" || tool=="info" || tool=="version" || tool=="status") return probeHardwareSummary(out,err);
-    if (tool!="moc-idle" && !(tool=="moc-trial" && arg=="discard")) return reject(err,"unsupported FT9365 tool");
-    NTIDUSBDevice usb;
-    if (!connectSensor(usb,err)) return false;
-    Link s{usb,{}, {}};
-    if (tool=="moc-idle") {
-        if (!s.begin() || !s.finger()) return reject(err,s.error);
-        out="id2="+std::to_string(s.reply[0]);
-    } else {
-        auto end=Clock::now()+std::chrono::seconds(15);
-        fprintf(stderr,"请用同一手指轻触三次，每次完全抬起。\n");
-        if (!s.captureOnce([&]{usleep(50000);return Clock::now()<end;},3)) return reject(err,s.error);
-        out="MoC discard OK, remaining:";
-        for (auto v:s.reply) out+=" "+std::to_string(v);
-    }
-    return true;
+    return reject(err,"unsupported FT9365 tool");
 }
 
 bool NTIDFt9365Sensor::open(const NTIDSensorInitOptions &opts,const NTIDSensorCallbacks &cb,std::string *err) {
@@ -128,7 +112,6 @@ bool NTIDFt9365Sensor::startPresenceDetect(uint64_t id,std::string *err) {
     return schedule({Presence,id,{}},err);
 }
 bool NTIDFt9365Sensor::startMatch(uint64_t id,const std::vector<NTIDIdentityBlob> &gallery,bool extend,bool,std::string *err) {
-    os_log(OS_LOG_DEFAULT,"FT9365 match start extension=%{public}d candidates=%{public}u",int(extend),unsigned(gallery.size()));
     ft9365::Slots ids;
     for (auto &g:gallery) {
         auto key=deviceID(g.data);
@@ -173,13 +156,11 @@ void NTIDFt9365Sensor::worker() {
             const auto &g=job.gallery.front();
             ok=runExtension(s,ui,deviceID(g.data),[&](bool matched) {
                 if (!ui.active()) return;
-                os_log(OS_LOG_DEFAULT,"FT9365 extension hit=%{public}d",int(matched));
                 if (matched) {
                     if (callbacks_.onMatchResult) callbacks_.onMatchResult(job.id,g.uid,g.uuid,nullptr);
                 } else if (callbacks_.onNoMatch) callbacks_.onNoMatch(job.id);
             },[&] {
                 usb.close();
-                os_log(OS_LOG_DEFAULT,"FT9365 extension AA/9: waiting for a new touch");
                 for (int i=0;i<6;++i) if (!ui.wait()) return false;
                 return connectSensor(usb,&s.error);
             });

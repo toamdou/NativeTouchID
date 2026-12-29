@@ -32,11 +32,14 @@ struct UI {
 int main() {
     Fake f;
     Session<Fake> s{f, {}, {}};
-    assert(s.captureOnce([] {return true;}));
+    auto frames=[](Session<Fake> &link) {
+        return link.begin() && link.finger() && link.finger() && link.exchange(0xa6,{},2);
+    };
+    assert(frames(s));
     Fake padded;
     for (auto &b : padded.responses) b.push_back(0xff);
     Session<Fake> z{padded, {}, {}};
-    assert(z.captureOnce([] {return true;}) && z.reply.size() == 2);
+    assert(frames(z) && z.reply.size() == 2);
     assert(f.sent == std::vector<Bytes>({{2,0,1,0xa5,0xa4},{2,0,2,0x82,0x78,0xf8},
         {2,0,2,0x80,2,0x80},{2,0,2,0x80,2,0x80},{2,0,1,0xa6,0xa7}}));
     for (size_t i = 0; i < 5; ++i) {
@@ -44,42 +47,23 @@ int main() {
             Fake usb;
             usb.responses[i] = bad;
             Session<Fake> x{usb, {}, {}};
-            assert(!x.captureOnce([] {return true;}));
+            assert(!frames(x));
             assert(!x.begin() && usb.sent.size() == i+1 && x.reply.empty());
         }
     }
-    Fake down;
-    down.responses[2] = down.responses[3];
-    Session<Fake> y{down, {}, {}};
-    assert(!y.captureOnce([] {return true;}) && down.sent.size() == 3);
-    Fake trial;
-    trial.responses.insert(trial.responses.begin()+2, packet(4, Bytes(32, 1)));
-    trial.responses.push_back(packet(4, {}));
-    Fake disconnect = trial;
-    Fake multi = trial;
-    multi.responses[5] = packet(4, {0,15});
-    for (uint8_t left : {14,13}) {
-        multi.responses.insert(multi.responses.end()-1, {packet(4,{1}),packet(4,{0}),
-            packet(4,{1}),packet(4,{0,left})});
-    }
-    Session<Fake> batch{multi, {}, {}};
-    assert(batch.captureOnce([] {return true;}, 3) && batch.reply == Bytes({15,14,13}));
-    Session<Fake> t{trial, {}, {}};
-    assert(t.captureOnce([] {return true;}, true));
-    assert(trial.sent.size() == 7 && trial.sent[2] == Bytes({2,0,1,0xa9,0xa8}));
-    assert(trial.sent.back() == Bytes({2,0,1,0xa7,0xa6}));
-    disconnect.responses[5].clear();
-    Session<Fake> d{disconnect, {}, {}};
-    assert(!d.captureOnce([] {return true;}, true) && disconnect.sent.size() == 6);
     Bytes table(330), id(32,42), old(32,7), result;
     table[0]=1;
     std::copy(old.begin(),old.end(),table.begin()+10);
     Fake device;
     device.responses={packet(4,table),packet(4,{15}),packet(4,{}),packet(4,{0}),packet(4,id)};
     Fake duplicate=device;
+    Fake down=device;
+    down.responses[3]=packet(4,{1});
+    Session<Fake> held{down,{}, {}};
+    UI ui;
+    assert(!enroll(held,ui,result) && down.sent.size()==4);
     duplicate.responses.back()=packet(4,old);
     Session<Fake> dup{duplicate,{}, {}};
-    UI ui;
     assert(!enroll(dup,ui,result) && duplicate.sent.size()==5 && result.empty());
     for (int i=15; i>=0; --i) {
         device.responses.push_back(packet(4,{0}));

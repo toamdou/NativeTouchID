@@ -1,6 +1,6 @@
 # NativeTouchID
 
-**Xingyao 14 FT9365 experimental branch** · [实机验证与限制](STATUS-FT9365.md). Only `2808:1579` has been tested. The Match-on-Chip port stores a versioned reference to the sensor slot. System Settings enrollment, including the edge phase, and a subsequent ordinary match passed on Tahoe 26.7.6. The owner confirmed lock-screen unlock. Rejection of an unregistered finger and sudo remain unverified. Do not use the stock release daemon for this port.
+**Xingyao 14 FT9365 branch** · [实机验证与限制](STATUS-FT9365.md). The Match-on-Chip port for `2808:1579` stores a versioned reference to the sensor slot. System Settings enrollment, lock-screen unlock, one negative test and local `sudo` authentication passed on Tahoe 26.7.6. Build the daemon from this branch for FT9365 support.
 
 A [Lilu](https://github.com/acidanthera/Lilu) plugin providing native macOS Touch ID support for third-party fingerprint sensors on macOS.
 
