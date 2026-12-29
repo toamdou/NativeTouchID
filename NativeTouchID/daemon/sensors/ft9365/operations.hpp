@@ -99,6 +99,25 @@ bool extendEnrollment(Link &s, UI &ui, const Bytes &target, Report report) {
     return true;
 }
 
+// An AA/9 refusal never authenticates. Retire the failed session and only
+// accept another sample after a new session observes a release and press.
+template<class USB, class UI, class Report, class Reopen>
+bool runExtension(Session<USB> &initial, UI &ui, const Bytes &target, Report report, Reopen reopen) {
+    unsigned consecutive=0;
+    while (ui.active()) {
+        Session<USB> attempt{initial.usb,{}, {}};
+        bool ok=extendEnrollment(attempt,ui,target,[&](bool hit){
+            consecutive=0;
+            report(hit);
+        });
+        if (ok || !ui.active()) return true;
+        if (!attempt.rejectedMatch || ++consecutive>=3) return initial.fail(attempt.error);
+        ui.feedback(1);
+        if (!reopen()) return initial.fail("extension session ended");
+    }
+    return true;
+}
+
 template<class USB, class UI> bool identify(Session<USB> &s, UI &ui, const Slots &allowed, Bytes &matched) {
     matched.clear();
     Slots stored;

@@ -41,7 +41,9 @@ struct UI {
     void feedback(unsigned code) {
         os_log(OS_LOG_DEFAULT,"FT9365 sample feedback=%{public}u",code);
         if (active() && cb.onCaptureFeedback) cb.onCaptureFeedback(op,
-            code==2 ? NTIDCaptureFeedback::TooShort : NTIDCaptureFeedback::PoorQuality);
+            code==2 ? NTIDCaptureFeedback::TooShort :
+            (code==3 || code==4) ? NTIDCaptureFeedback::InsufficientArea :
+            code==6 ? NTIDCaptureFeedback::LiftFinger : NTIDCaptureFeedback::PoorQuality);
     }
     void progress(unsigned n) { if (active() && cb.onEnrollProgress) cb.onEnrollProgress(op,n,16); }
 };
@@ -166,12 +168,17 @@ void NTIDFt9365Sensor::worker() {
             ok=enroll(s,ui,result);
         } else if (ok && job.mode==Extend) {
             const auto &g=job.gallery.front();
-            ok=extendEnrollment(s,ui,deviceID(g.data),[&](bool matched) {
+            ok=runExtension(s,ui,deviceID(g.data),[&](bool matched) {
                 if (!ui.active()) return;
                 os_log(OS_LOG_DEFAULT,"FT9365 extension hit=%{public}d",int(matched));
                 if (matched) {
                     if (callbacks_.onMatchResult) callbacks_.onMatchResult(job.id,g.uid,g.uuid,nullptr);
                 } else if (callbacks_.onNoMatch) callbacks_.onNoMatch(job.id);
+            },[&] {
+                usb.close();
+                os_log(OS_LOG_DEFAULT,"FT9365 extension AA/9: waiting for a new touch");
+                for (int i=0;i<6;++i) if (!ui.wait()) return false;
+                return connectSensor(usb,&s.error);
             });
         } else if (ok && job.mode==Match) {
             Slots allowed;

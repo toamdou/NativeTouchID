@@ -143,5 +143,20 @@ int main() {
         assert(!extendEnrollment(stop,failed,id,[](bool){assert(false);}));
         assert(broken.sent.size()==14 && failed.presses==failed.releases);
     }
+    for (int attempts : {1,3}) {
+        Fake retry;
+        retry.responses.clear();
+        for (int i=0;i<attempts+1;++i) {
+            retry.responses.insert(retry.responses.end(),{packet(4,table),packet(4,{15}),packet(4,{}),
+                packet(4,{1}),packet(4,{0}),packet(4,{1}),packet(4,{0,0}),i<attempts?packet(9,{}):packet(4,id)});
+        }
+        Session<Fake> link{retry,{}, {}};
+        EdgeUI sample;
+        int reopens=0, accepted=0;
+        bool ok=runExtension(link,sample,id,[&](bool hit){assert(hit); ++accepted; sample.cancelled=true;},
+            [&]{++reopens;return true;});
+        assert(ok==(attempts==1) && accepted==int(ok));
+        assert(reopens==(ok?1:2) && retry.sent.size()==size_t((reopens+1)*8));
+    }
     puts("FT9365 MoC framing, extension touches, cancellation and stop-on-failure PASS");
 }
