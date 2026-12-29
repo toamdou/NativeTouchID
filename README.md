@@ -1,6 +1,10 @@
 # NativeTouchID
 
-**Xingyao 14 FT9365 branch** · [实机验证与限制](STATUS-FT9365.md). The Match-on-Chip port for `2808:1579` stores a versioned reference to the sensor slot. System Settings enrollment, lock-screen unlock, one negative test and local `sudo` authentication passed on Tahoe 26.7.6. Build the daemon from this branch for FT9365 support.
+## 星耀 14 H 255 · FT9365 一键安装
+
+**[下载 FT9365.zip](https://raw.githubusercontent.com/toamdou/NativeTouchID/ft9365-port/FT9365.zip)**，解压后双击唯一的 `Install-FT9365.command`，按提示授权。看到安装成功后手动重启，用密码登录，再打开「系统设置 → 触控 ID 与密码 → 添加指纹」。本地 `sudo` 已一起配置，保留密码回退。
+
+面向首次安装，要求 Tahoe、FT9365 `2808:1579`、内置磁盘唯一的 OpenCore 1.0.8 和已启用的 Lilu。无需 Xcode、Python 或另行下载驱动。已运行测试版的机器无需重装。请先阅读 [适用范围、校验与回退](STATUS-FT9365.md)。
 
 A [Lilu](https://github.com/acidanthera/Lilu) plugin providing native macOS Touch ID support for third-party fingerprint sensors on macOS.
 
@@ -36,7 +40,7 @@ Supported fingerprint sensors:
 - `-ntiddbg` to enable debug logging (Debug builds)
 - `-ntidbeta` to enable loading on unsupported macOS versions
 
-#### Installation
+#### Upstream installation for other sensors only
 
 1. Add `NativeTouchID.kext` to OpenCore `Kernel -> Add` **after** `Lilu.kext`, then reboot.
 2. From the extracted release folder, run the installer:
