@@ -43,5 +43,24 @@ int main() {
     down.responses[2] = down.responses[3];
     Session<Fake> y{down, {}, {}};
     assert(!y.captureOnce([] {return true;}) && down.sent.size() == 3);
+    Fake trial;
+    trial.responses.insert(trial.responses.begin()+2, packet(4, Bytes(32, 1)));
+    trial.responses.push_back(packet(4, {}));
+    Fake disconnect = trial;
+    Fake multi = trial;
+    multi.responses[5] = packet(4, {0,15});
+    for (uint8_t left : {14,13}) {
+        multi.responses.insert(multi.responses.end()-1, {packet(4,{1}),packet(4,{0}),
+            packet(4,{1}),packet(4,{0,left})});
+    }
+    Session<Fake> batch{multi, {}, {}};
+    assert(batch.captureOnce([] {return true;}, 3) && batch.reply == Bytes({15,14,13}));
+    Session<Fake> t{trial, {}, {}};
+    assert(t.captureOnce([] {return true;}, true));
+    assert(trial.sent.size() == 7 && trial.sent[2] == Bytes({2,0,1,0xa9,0xa8}));
+    assert(trial.sent.back() == Bytes({2,0,1,0xa7,0xa6}));
+    disconnect.responses[5].clear();
+    Session<Fake> d{disconnect, {}, {}};
+    assert(!d.captureOnce([] {return true;}, true) && disconnect.sent.size() == 6);
     puts("FT9365 MoC framing and stop-on-failure PASS");
 }

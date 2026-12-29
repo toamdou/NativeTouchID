@@ -916,7 +916,7 @@ bool NTIDFt9365Sensor::runStandaloneTool(const std::string &tool,
     if (tool == "probe" || tool == "status" || tool == "version" || tool == "info")
         return probeHardwareSummary(outputOut, errorOut);
 
-    if (tool == "moc-idle" || tool == "moc-once") {
+    if (tool == "moc-idle" || (tool == "moc-trial" && arg == "discard")) {
         NTIDUSBDevice usb;
         if (!usb.open(kFt9365VendorID, 0x1579, kFt9365Interface, kFt9365EpOut, kFt9365EpIn, errorOut)) return false;
         ft9365::Session<NTIDUSBDevice> session{usb, {}, {}};
@@ -924,19 +924,19 @@ bool NTIDFt9365Sensor::runStandaloneTool(const std::string &tool,
         bool prompted = false;
         bool ok = tool == "moc-idle" ? session.begin() && session.finger() : session.captureOnce([&] {
             if (!prompted) {
-                fprintf(stderr, "请现在按一次指纹传感器，随后抬起。\n");
+                fprintf(stderr, "请用同一手指轻触三次，每次完全抬起。\n");
                 prompted = true;
             }
             usleep(50000);
             return std::chrono::steady_clock::now() < end;
-        });
+        }, 3);
         usb.close();
         if (!ok) {
             if (errorOut) *errorOut = session.error;
             return false;
         }
-        outputOut = tool == "moc-idle" ? "id2=" + std::to_string(session.reply[0]) :
-            "MoC capture response accepted, remain=" + std::to_string(session.reply[1]);
+        outputOut = tool == "moc-idle" ? "id2=" + std::to_string(session.reply[0]) : "MoC discard OK, remaining:";
+        if (tool == "moc-trial") for (auto v : session.reply) outputOut += " " + std::to_string(v);
         return true;
     }
     if (errorOut) *errorOut = "legacy FT9365 experiments disabled";

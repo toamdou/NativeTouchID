@@ -61,15 +61,34 @@ template<class USB> struct Session {
         if (!exchange(0x80, {2}, 1)) return false;
         return reply[0] <= 1 || fail("invalid finger state");
     }
-    template<class Wait> bool captureOnce(Wait wait) {
-        if (!begin() || !finger()) return false;
+    template<class Wait> bool captureOnce(Wait wait, unsigned trial = 0) {
+        if (trial > 3) return fail("trial limited to three samples");
+        if (!begin()) return false;
+        if (trial) {
+            if (!exchange(0xa9, {}, 32)) return false;
+            // Do not persist, log or reuse the provisional slot identifier.
+            for (auto &v : reply) v = 0;
+        }
+        if (!finger()) return false;
         if (reply[0]) return fail("finger already down");
+        Bytes remaining;
+        bool lifted = true;
         while (wait()) {
             if (!finger()) return false;
-            if (!reply[0]) continue;
+            if (!reply[0]) { lifted = true; continue; }
+            if (!lifted) continue;
+            lifted = false;
             if (!exchange(0xa6, {}, 2)) return false;
-            return !reply[0] || fail("capture error " + std::to_string(reply[0]));
+            if (reply[0]) return fail("capture error " + std::to_string(reply[0]));
+            if (trial) {
+                remaining.push_back(reply[1]);
+                if (remaining.size() < trial) continue;
+                if (!exchange(0xa7, {}, 0)) return false;
+                reply = remaining;
+            }
+            return true;
         }
+        if (trial && !exchange(0xa7, {}, 0)) return false;
         return fail("touch window expired");
     }
 };

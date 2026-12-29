@@ -6,7 +6,7 @@ Windows DLL 的 `ThreadProc` 在 RVA `e982` 写入小端 16 位值 2，`e989` �
 
 [libfprint 的对应实现](https://gitlab.freedesktop.org/libfprint/libfprint/-/blob/master/libfprint/drivers/focaltech_moc/focaltech_moc.c) 明列 2808:1579，识别阶段的 `80` 只有一个参数 `02`，省去 `3B`。`A6` 回传错误和剩余次数，不是像素。仅检验采集状态，不能证明身份匹配。没有采用上游 USB reset。
 
-`--tool moc-idle` 仅读取次数、摄动和单字节 id2。`--tool moc-once` 要求初始无触摸，仅一次上升沿，失败即终止。均不注册、删除、读取模板或保存图像。旧抓图工具和认证入口已停用，不要安装。下文为历史实验记录，旧命令不再适用。
+`--tool moc-idle` 仅读取次数、摄动和单字节 id2。无录入会话直接 `A6` 仍使 HS03 报 hardware connection lost，约 522 ms 后重新枚举，已停用该实验。`--tool moc-trial discard` 以 `A9` 开始临时录入，三次不同触摸的 `A6` 均返回成功，剩余 15、14、13，`A7` 空载荷成功。`AB` 后续显示一个已用槽，缺少测试前计数，不能判断归属。不保存图像。旧抓图工具已停用，不要安装。下文为历史实验记录，旧命令不再适用。
 
 离线测试使用 `clang++ -std=c++17 Tools/test_ft9365.cpp -o build-ft9365/test && build-ft9365/test`，先创建输出目录。
 
