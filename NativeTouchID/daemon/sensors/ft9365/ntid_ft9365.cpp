@@ -167,7 +167,13 @@ void NTIDFt9365Sensor::worker() {
         } else if (ok && job.mode==Match) {
             Slots allowed;
             for (auto &g:job.gallery) allowed.insert(deviceID(g.data));
-            ok=identify(s,ui,allowed,result);
+            ok=matchTouches(s,ui,allowed,result,[&] {
+                if (ui.active() && callbacks_.onNoMatch) callbacks_.onNoMatch(job.id);
+            },[&] {
+                usb.close();
+                for (int i=0;i<6;++i) if (!ui.wait()) return false;
+                return connectSensor(usb,&s.error);
+            });
         } else if (ok && job.mode==Presence) {
             bool down=false;
             ok=s.begin();

@@ -142,4 +142,21 @@ template<class USB, class UI> bool identify(Session<USB> &s, UI &ui, const Slots
     }
     return false;
 }
+
+// One result per touch. Never retry a transport error or a malformed identity.
+// The last refusal is reported by the normal worker completion path.
+template<class USB, class UI, class Report, class Reopen>
+bool matchTouches(Session<USB> &initial, UI &ui, const Slots &allowed, Bytes &matched,
+                  Report report, Reopen reopen) {
+    matched.clear();
+    for (unsigned n=0; n<5 && ui.active(); ++n) {
+        Session<USB> attempt{initial.usb,{}, {}};
+        if (identify(attempt,ui,allowed,matched)) return ui.active();
+        if (!ui.active() || n==4 || (!attempt.rejectedMatch && attempt.error!="sample rejected" &&
+            attempt.error!="identity outside gallery")) return initial.fail(attempt.error);
+        if (!reopen() || !ui.active()) return initial.fail("match session ended");
+        report();
+    }
+    return false;
+}
 }

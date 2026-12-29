@@ -93,6 +93,21 @@ int main() {
         assert(identify(m,ui,{id},result)==(candidate==id));
         assert(result==(candidate==id?id:Bytes{}));
     }
+    for (int scenario=0;scenario<5;++scenario) {
+        Fake fake; fake.responses.clear(); int misses=0,opens=0;
+        for (int j=0;j<5;++j) {
+            auto response=scenario==2 ? Bytes{} : (scenario==1 || j==0 ? packet(9,{}) : packet(4,id));
+            fake.responses.insert(fake.responses.end(),{packet(4,table),packet(4,{15}),packet(4,{}),
+                packet(4,{1}),packet(4,{0}),packet(4,{1}),packet(4,{0,0}),response});
+        }
+        struct RetryUI : UI {bool live=true;bool active(){return live;} bool wait(){return live;}} retry;
+        Session<Fake> link{fake,{}, {}};
+        bool ok=matchTouches(link,retry,{id},result,[&]{++misses;},[&]{++opens;if(scenario==3)retry.live=false;return scenario!=4;});
+        assert(ok==(scenario==0));assert(result==(ok?id:Bytes{}));
+        assert(misses==(scenario==0?1:scenario==1?4:0));
+        assert(fake.sent.size()==(scenario==0?16:scenario==1?40:8));
+        assert(opens==(scenario==1?4:scenario==2?0:1));
+    }
     struct EdgeUI {
         int presses=0, releases=0, rejected=0;
         bool cancelled=false;
