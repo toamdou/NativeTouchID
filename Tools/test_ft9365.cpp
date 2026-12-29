@@ -1,4 +1,4 @@
-#include "../NativeTouchID/daemon/sensors/ft9365/moc.hpp"
+#include "../NativeTouchID/daemon/sensors/ft9365/operations.hpp"
 #include <cassert>
 #include <algorithm>
 #include <cstdio>
@@ -19,6 +19,15 @@ struct Fake {
         std::copy(r.begin(), r.end(), p);
         return true;
     }
+};
+struct UI {
+    unsigned n = 0;
+    bool active() { return true; }
+    bool wait() { return true; }
+    void down() {}
+    void up() {}
+    void progress(unsigned i) { assert(i == ++n); }
+    void feedback(unsigned) { assert(false); }
 };
 int main() {
     Fake f;
@@ -62,5 +71,35 @@ int main() {
     disconnect.responses[5].clear();
     Session<Fake> d{disconnect, {}, {}};
     assert(!d.captureOnce([] {return true;}, true) && disconnect.sent.size() == 6);
+    Bytes table(330), id(32,42), old(32,7), result;
+    table[0]=1;
+    std::copy(old.begin(),old.end(),table.begin()+10);
+    Fake device;
+    device.responses={packet(4,table),packet(4,{15}),packet(4,{}),packet(4,{0}),packet(4,id)};
+    Fake duplicate=device;
+    duplicate.responses.back()=packet(4,old);
+    Session<Fake> dup{duplicate,{}, {}};
+    UI ui;
+    assert(!enroll(dup,ui,result) && duplicate.sent.size()==5 && result.empty());
+    for (int i=15; i>=0; --i) {
+        device.responses.push_back(packet(4,{0}));
+        device.responses.push_back(packet(4,{1}));
+        device.responses.push_back(packet(4,{0,uint8_t(i)}));
+    }
+    table[1]=1;
+    std::copy(id.begin(),id.end(),table.begin()+42);
+    device.responses.push_back(packet(4,{}));
+    device.responses.push_back(packet(4,table));
+    Session<Fake> op{device,{}, {}};
+    assert(enroll(op,ui,result) && result==id && ui.n==16);
+    assert(device.sent[device.sent.size()-2]==packet(0xa3,id));
+    for (auto candidate : {id,old,Bytes(32,0)}) {
+        Fake matcher;
+        matcher.responses={packet(4,table),packet(4,{15}),packet(4,{}),packet(4,{0}),
+                           packet(4,{1}),packet(4,{0,0}),packet(4,candidate)};
+        Session<Fake> m{matcher,{}, {}};
+        assert(identify(m,ui,{id},result)==(candidate==id));
+        assert(result==(candidate==id?id:Bytes{}));
+    }
     puts("FT9365 MoC framing and stop-on-failure PASS");
 }

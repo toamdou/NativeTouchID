@@ -1,5 +1,7 @@
 # NativeTouchID
 
+**Xingyao 14 FT9365 experimental branch** · [实机验证与限制](STATUS-FT9365.md). Only `2808:1579` has been tested. The Match-on-Chip port stores a versioned reference to the sensor slot. Enrollment and identification have been exercised separately. Account binding, rejection of an unregistered finger on hardware, lock screen and sudo remain unverified. Do not use the stock release daemon for this port.
+
 A [Lilu](https://github.com/acidanthera/Lilu) plugin providing native macOS Touch ID support for third-party fingerprint sensors on macOS.
 
 > [!WARNING]
