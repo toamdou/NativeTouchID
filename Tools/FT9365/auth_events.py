@@ -6,11 +6,11 @@ filters={
  'authd':['authenticated']+list(rights),
  'biometrickitd':['matchResult:timestamp:'],
  'coreauthd':['CredentialAdded:'],
- 'SecurityAgent':['TouchID is not enabled','Screen is being watched','Touch ID provider activated','Touch ID provider activate error','Cannot activate TouchID'],
+ 'SecurityAgent':['com.apple.SecurityAgent.ExecuteWithPrivileges','TouchID is not enabled','Screen is being watched','Touch ID provider activated','Touch ID provider activate error','Cannot activate TouchID'],
  'sudo':['evaluatePolicy:1']}
 
 def summarize(lines):
- counts=collections.Counter();last={};right=None
+ counts=collections.Counter();last={};right=None;dialogs={}
  for line in lines:
   m=re.match(r'^(\d{4}-\d\d-\d\d \d\d:\d\d:\d\d\.\d+)\s+\S+ (\w+)\[(\d+):\w+\]',line)
   if not m:continue
@@ -26,7 +26,15 @@ def summarize(lines):
      last[name]=t
    else:right=name;last['request']=t
   elif proc=='SecurityAgent' and 'TouchID is not enabled' in body:
-   counts[(right if recent('request',2) else '未分类')+' · 窗口未启用指纹']+=1
+   label=(right if recent('request',2) else '未分类')+' · 窗口未启用指纹'
+   counts[label]+=1
+   dialogs[m[3]]=(t,label)
+  elif proc=='SecurityAgent' and 'com.apple.SecurityAgent.ExecuteWithPrivileges' in body:
+   prior=dialogs.pop(m[3],None)
+   if prior and 0<=(t-prior[0]).total_seconds()<=120:
+    counts[prior[1]]-=1
+    if not counts[prior[1]]:del counts[prior[1]]
+    counts['执行特权命令 · 窗口未启用指纹']+=1
   elif proc=='SecurityAgent':
    for tag,description in [('Screen is being watched','系统报告屏幕受观察'),('Touch ID provider activated','窗口已激活指纹提供程序'),('Touch ID provider activate error','窗口激活指纹提供程序失败'),('Cannot activate TouchID','窗口未创建指纹提供程序')]:
     if tag in body:counts[description]+=1;break

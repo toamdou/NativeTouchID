@@ -10,3 +10,9 @@ print('Privacy, duplicate, stale, denial and correlation tests passed')
 
 extra=summarize([record('01.000','SecurityAgent',k) for k in ['Screen is being watched','Touch ID provider activated','Touch ID provider activate error','Cannot activate TouchID']])
 assert len(extra)==4 and sum(extra.values())==4 and 'PRIVATE_MARKER' not in str(extra)
+
+failed=record('01.000','SecurityAgent','TouchID is not enabled')
+dialog=record('04.000','SecurityAgent','com.apple.SecurityAgent.ExecuteWithPrivileges')
+assert summarize([failed,dialog,dialog])=={'执行特权命令 · 窗口未启用指纹':1}
+for other in [dialog.replace('[123:', '[999:'),dialog.replace('01:00:', '01:03:'),dialog.replace('04.000','00.000')]:
+ assert summarize([failed,other])=={'未分类 · 窗口未启用指纹':1}
