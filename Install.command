@@ -1,9 +1,10 @@
 #!/bin/bash
 set -euo pipefail
-export PATH=/usr/bin:/bin:/usr/sbin:/sbin
-dir=$(mktemp -d)
+cd "$(dirname "$0")"
+pkg='Xingyao14-Touch-R39-Offline-1.0.zip'
+[[ -f "$pkg" ]] || { echo "请将 $pkg 放在脚本旁，或直接双击解压后的 Install.command。"; exit 1; }
+echo '26df35ca8b57f0488e7d87e585e090018b1871f8846e87a6fe2b4bb4d0350782  Xingyao14-Touch-R39-Offline-1.0.zip' | /usr/bin/shasum -a 256 -c -
+dir=$(/usr/bin/mktemp -d)
 trap 'rm -rf "$dir"' EXIT
-curl --proto '=https' --proto-redir '=https' --retry 2 -fsSL 'https://github.com/toamdou/NativeTouchID/releases/download/1.0/Xingyao14-Touch-1.0.zip' -o "$dir/package.zip"
-echo 'f2b560ce53316537d3ad79c92c1d912f95ce82463b8523fd3472d3a30da361c4  package.zip' | (cd "$dir" && shasum -a 256 -c -)
-unzip -q "$dir/package.zip" -d "$dir"
-bash "$dir/Xingyao14-Touch-1.0/Install.command" "$@"
+/usr/bin/unzip -q "$pkg" -d "$dir"
+/bin/bash "$dir/Xingyao14-Touch-R39-Offline-1.0/Install.command" "$@"

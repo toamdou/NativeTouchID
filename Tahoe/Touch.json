@@ -10,14 +10,28 @@
     "Touch/usr/local/bin/ntidctl": "4758b0d7ae5c12d5fa26eac478fd964be3e81e10785285245a697c7023bb138d",
     "Touch/usr/local/libexec/ntidd": "df21beaa498b6b2134f739a8cbc350aa69e83da8d2935860e8ffee7853c69476"
   },
-  "opencore": [
-    "5af6acdaabdf02f8727fd3ee2aac3ae8388f4059ce939970e167a503d12aa82a",
-    "9ef21f9d846a992c030fa5858736a6d9efa70a3b4ad88b8d747338bb457b14d4"
+  "kind": "Touch",
+  "operations": [
+    {
+      "dest": "/Library/LaunchDaemons/com.lzhoang2801.ntidd.plist",
+      "mode": "copy",
+      "source": "Touch/Library/LaunchDaemons/com.lzhoang2801.ntidd.plist"
+    },
+    {
+      "dest": "/usr/local/bin/ntidctl",
+      "mode": "copy",
+      "source": "Touch/usr/local/bin/ntidctl"
+    },
+    {
+      "dest": "/usr/local/libexec/ntidd",
+      "mode": "copy",
+      "source": "Touch/usr/local/libexec/ntidd"
+    }
   ],
   "release": "1.0",
   "tools": {
-    "Install.command": "dd389ee1f4358de0addfbe8fb6ffb3c4028f893454b70f21e84cabdac189310d",
-    "install.py": "72b7f2c704a1bd2b44870e3b9c22b6c5677f8610e49a5133d6d65fce8800bd76",
+    "Install.command": "a0bbd0118b162ecc720708ae4ca84c4b7080dfd75e760ee361dd1a43bdfa6d23",
+    "XingyaoInstaller": "4a757e603f8fe0095734eee533b8a5c1c97549436bf5f8b62bbbfa95dcff4813",
     "macserial": "43cc5c78d663074de30e306627fa31836db6c92d542c06b33b9e3acdd1106cab",
     "ocvalidate": "c76f907d5caad299889a2314ae68f03cd8538ad53f65a3c2c7c95ae0d0bb0b38"
   }
