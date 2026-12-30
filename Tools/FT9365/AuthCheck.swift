@@ -27,9 +27,9 @@ func interactiveSession() -> Bool {
     guard isatty(STDIN_FILENO) == 1, isatty(STDOUT_FILENO) == 1, getuid() != 0,
           ProcessInfo.processInfo.environment["SSH_CONNECTION"] == nil,
           let session = CGSessionCopyCurrentDictionary() as? [String:Any],
-          session["kCGSessionOnConsoleKey"] as? Bool == true,
-          session["kCGSessionUserIDKey"] as? Int == Int(getuid()),
-          session["CGSSessionScreenIsLocked"] as? Bool != true else { return false }
+          session[kCGSessionOnConsoleKey as String] as? Bool == true,
+          session[kCGSessionUserIDKey as String] as? Int == Int(getuid()),
+          session[kCGSessionLoginDoneKey as String] as? Bool == true, session["CGSSessionScreenIsLocked"] as? Bool != true else { return false }
     return true
 }
 let mode = CommandLine.arguments.dropFirst()

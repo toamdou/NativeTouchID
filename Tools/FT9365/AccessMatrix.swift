@@ -11,8 +11,8 @@ let mode = CommandLine.arguments.dropFirst().first ?? "check"
 guard CommandLine.arguments.count<=2 && (mode=="check" || mode=="owner" || rules.contains(where:{$0.0==mode})) else {exit(64)}
 func local() -> Bool {
     guard getuid() != 0, let session=CGSessionCopyCurrentDictionary() as? [String:Any],
-          session["kCGSessionOnConsoleKey"] as? Bool == true, session["kCGSessionUserIDKey"] as? Int == Int(getuid()),
-          session["CGSSessionScreenIsLocked"] as? Bool != true else{return false}
+          session[kCGSessionOnConsoleKey as String] as? Bool == true, session[kCGSessionUserIDKey as String] as? Int == Int(getuid()),
+          session[kCGSessionLoginDoneKey as String] as? Bool == true, session["CGSSessionScreenIsLocked"] as? Bool != true else{return false}
     return ["SSH_TTY","SSH_CLIENT","SSH_CONNECTION"].allSatisfy{ProcessInfo.processInfo.environment[$0]==nil}
 }
 guard local(), mode=="check" || (isatty(0)==1 && isatty(1)==1) else {print("仅在已解锁的本机会话中可用");exit(64)}
