@@ -7,6 +7,13 @@ hash() { shasum -a 256 "$1" | awk '{print $1}'; }
 mode=${1:-install}
 case "$mode" in install|--undo|--check) ;; *) die '参数仅支持 --check 或 --undo' ;; esac
 [[ $# -le 1 ]] || exit 1
+# Refuse an upgrade before privilege escalation, opening USB or mounting EFI.
+if [[ $mode == install ]]; then
+    for item in /usr/local/libexec/ntidd /Library/FT9365 /Library/LaunchDaemons/com.lzhoang2801.ntidd.plist; do
+        [[ ! -e $item && ! -L $item ]] || die '已经安装指纹服务，禁止使用首次安装包覆盖。'
+    done
+    if pgrep -x ntidd >/dev/null; then die '指纹服务运行中，取消传感器探测。'; fi
+fi
 if [[ $mode != --check && $EUID != 0 ]]; then
     echo '星耀 14 · FT9365 | 需要管理员授权以备份及配置 OpenCore、Touch ID 服务与 sudo。'
     echo '第三方指纹方案没有 Apple Secure Enclave 的安全保证。不会清空指纹或自动重启。'
@@ -17,7 +24,11 @@ on run argv
 end run
 OSA
 fi
-tmp=$(mktemp -d /private/tmp/FT9365.XXXXXXXX)
+if [[ $mode == --check && $EUID != 0 ]]; then
+    tmp=$(mktemp -d "${TMPDIR:-/private/tmp}/FT9365.XXXXXXXX")
+else
+    tmp=$(mktemp -d /private/tmp/FT9365.XXXXXXXX)
+fi
 mounted=''
 writing=0
 cleanup() {
