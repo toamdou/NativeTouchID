@@ -1,0 +1,24 @@
+{
+  "components": [
+    "Touch"
+  ],
+  "files": {
+    "Touch/Kexts/NativeTouchID.kext/Contents/Info.plist": "86b37dafd08a9457062263e8a1454143947d9dd32a7b0036332981c0ade43310",
+    "Touch/Kexts/NativeTouchID.kext/Contents/MacOS/NativeTouchID": "d8a38f5edd26b6172f794a3b2876d7c582756fcb7e8753e65090e057bff7704c",
+    "Touch/Library/LaunchDaemons/com.lzhoang2801.ntidd.plist": "269eab422eb38ebc817bbd2ade03264d52b54362fe6cab3be3316ce1b5c3e564",
+    "Touch/entry.plist": "de3b2e616bbfc3de3528df59dfaf064b617bcd92dfc62f43fe1166131ec5f0e4",
+    "Touch/usr/local/bin/ntidctl": "4758b0d7ae5c12d5fa26eac478fd964be3e81e10785285245a697c7023bb138d",
+    "Touch/usr/local/libexec/ntidd": "df21beaa498b6b2134f739a8cbc350aa69e83da8d2935860e8ffee7853c69476"
+  },
+  "opencore": [
+    "5af6acdaabdf02f8727fd3ee2aac3ae8388f4059ce939970e167a503d12aa82a",
+    "9ef21f9d846a992c030fa5858736a6d9efa70a3b4ad88b8d747338bb457b14d4"
+  ],
+  "release": "1.0",
+  "tools": {
+    "Install.command": "dd389ee1f4358de0addfbe8fb6ffb3c4028f893454b70f21e84cabdac189310d",
+    "install.py": "72b7f2c704a1bd2b44870e3b9c22b6c5677f8610e49a5133d6d65fce8800bd76",
+    "macserial": "43cc5c78d663074de30e306627fa31836db6c92d542c06b33b9e3acdd1106cab",
+    "ocvalidate": "c76f907d5caad299889a2314ae68f03cd8538ad53f65a3c2c7c95ae0d0bb0b38"
+  }
+}

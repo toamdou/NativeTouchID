@@ -1,87 +1,14 @@
-# NativeTouchID
+# NativeTouchID · 星耀 14 FT9365
 
-## 星耀 14 H 255 · FT9365 一键安装
+[下载 FT9365 指纹 1.0.1 ZIP](https://github.com/toamdou/NativeTouchID/releases/download/1.0/Xingyao14-Touch-1.0.zip) · [安装与回退](Tahoe/README.md) · [星耀整机索引](https://github.com/toamdou/xingyao14-macos-tahoe)
 
-> 仓库原有的压缩包和自解压脚本对应旧服务，仍有熄屏两分钟后停止匹配的问题。已有服务请勿重装或并行探测。熄屏修复对应 `443b879`，新打包脚本在提权和 USB 探测前检查现有服务。真实熄屏后解锁仍待验证。
+仓库根目录 `Install.command` 下载并核对固定版本。离线安装请解压 Release 中的 ZIP，运行包内 `Install.command`。
 
-首次安装请使用包含 `443b879` 服务的新包。使用前运行 `bash Install-FT9365.command --check` 验证载荷和程序签名。
+使用 FT9365 2808:1579 和 Lilu。安装驱动、ntidd 和 ntidctl。不存在 sudo_local 且系统支持密码回退时启用 pam_tid，已有配置不覆盖。重启后在系统设置录入。无 Apple 安全隔区保证，不清除芯片槽位。
 
-面向首次安装，要求 Tahoe、FT9365 `2808:1579`、内置磁盘唯一的 OpenCore 1.0.8 和已启用的 Lilu。无需 Xcode、Python 或另行下载驱动。已运行测试版的机器无需重装。请先阅读 [适用范围、校验与回退](STATUS-FT9365.md)。
 
-A [Lilu](https://github.com/acidanthera/Lilu) plugin providing native macOS Touch ID support for third-party fingerprint sensors on macOS.
+仅适配 `2808:1579`。使用本分支的 `ntidd`，保留系统密码。芯片录入与匹配不等于 Secure Enclave。系统是否显示指纹提示由应用和系统策略决定。
 
-> [!WARNING]
-> Unlike Apple's Touch ID, NativeTouchID runs fingerprint matching and stores templates and the sensor PSK on the host under `root` (`0700`/`0600`) without a hardware Secure Enclave, so it cannot protect against a compromised `root` account or unencrypted offline disk access. Enabling **FileVault** is strongly recommended, and any leftover `.dpapi` or `.psk` files on Windows or external media should be deleted after setup.
->
-> This project is provided as-is for convenience and interoperability. Use it at your own risk, and do not rely on it for high-security environments.
+## 源码
 
-#### Screenshots
-
-![Touch ID Settings, sudo Prompt, and Sensor Status](Assets/overview.jpg)
-
-| Add Fingerprint | Passwords | Passkey |
-| :---: | :---: | :---: |
-| ![Add Fingerprint](Assets/add-fingerprint.png) | ![Unlock Passwords with Touch ID](Assets/passwords.png) | ![Microsoft Edge Passkey](Assets/passkey.png) |
-
-#### Compatibility
-
-NativeTouchID is compatible with macOS Ventura 13 up to macOS Tahoe 26.
-
-Supported fingerprint sensors:
-
-| Driver | Bus / ID | Sensor | Notes |
-|---|---|---|---|
-| `elanmoc` | USB `04F3:0C7D..0CB6` | ELAN USB | Match-on-Chip |
-| `elan` | USB `04F3:0903..0C6E` | ELAN USB | Match-on-Host |
-| `goodix533c` | USB `27C6:533C` | Goodix `GF5288` / `GM168SEC` | Match-on-Host (Milan), TLS 1.2-PSK (Windows Hello dual-boot) |
-| `goodixmoc` | USB `27C6:5840`, `6014..6A94` | Goodix USB | Match-on-Chip, power-button shield |
-| `gxfp5a8b` | SPI `ACPI\GXFP5A8B` | Goodix `GF3268` / `GM168SEC` | Match-on-Host (Milan), TLS 1.2-PSK, sensor pairing |
-
-#### Boot Arguments
-- `-ntidoff` to disable NativeTouchID
-- `-ntiddbg` to enable debug logging (Debug builds)
-- `-ntidbeta` to enable loading on unsupported macOS versions
-
-#### Upstream installation for other sensors only
-
-1. Add `NativeTouchID.kext` to OpenCore `Kernel -> Add` **after** `Lilu.kext`, then reboot.
-2. From the extracted release folder, run the installer:
-   ```sh
-   ./install_daemon.sh
-   ```
-   Pass `--debug` to log daemon output to `/var/log/ntidd.log`.
-3. Add your fingerprints in **System Settings -> Touch ID & Password**.
-4. Optionally enable Touch ID for `sudo`:
-   ```sh
-   sed "s/^#auth/auth/" /etc/pam.d/sudo_local.template | sudo tee /etc/pam.d/sudo_local
-   ```
-5. Check daemon and sensor status:
-   ```sh
-   sudo ntidctl status
-   sudo ntidctl sensors
-   sudo ntidctl list
-   ```
-
-To uninstall, run `./install_daemon.sh uninstall` (add `--purge` to also delete saved fingerprints and PSK).
-
-#### Windows Hello Dual-Boot
-
-Only `goodix533c` requires manual PSK reuse when dual-booting with Windows Hello.
-
-If your sensor is already configured with Windows Hello, NativeTouchID reuses its existing TLS 1.2 PSK read-only without breaking Windows Hello:
-
-1. Run `./install_daemon.sh` on macOS. When a Windows-provisioned PSK is detected, it exports `<sensor>.dpapi` into the same folder.
-2. Copy `<sensor>.dpapi` and `decrypt_psk.bat` to the Windows installation and run `decrypt_psk.bat` as Administrator to generate `<sensor>.psk`.
-3. Copy `<sensor>.psk` back into the folder on macOS and re-run `./install_daemon.sh`.
-
-Repeat these steps if Windows writes a new PSK to the sensor:
-- Reinstalling or resetting Windows
-- Clearing or resetting the TPM
-- Resetting Windows Hello or reinstalling the Windows fingerprint driver
-
-#### Credits
-- [Apple](https://www.apple.com) for macOS
-- [vit9696](https://github.com/vit9696) for [Lilu](https://github.com/acidanthera/Lilu)
-- [libfprint](https://gitlab.freedesktop.org/libfprint/libfprint) for ELAN USB, ELAN Match-on-Chip, and Goodix Match-on-Chip protocol references
-- [seaweeduk](https://github.com/seaweeduk) for [goodix53x5-libfprint](https://github.com/seaweeduk/goodix53x5-libfprint)
-- [vietnqw](https://github.com/vietnqw) for [lg-gram-fingerprint-linux](https://github.com/vietnqw/lg-gram-fingerprint-linux)
+递归获取子模块后，使用 `bash Tools/build-daemon-clang.sh` 构建守护进程与 CLI。内核部分见 `NativeTouchID.xcodeproj`。上游 [NativeTouchID](https://github.com/lzhoang2801/NativeTouchID)。
