@@ -22,6 +22,7 @@ struct Fake {
 };
 struct UI {
     unsigned n = 0;
+    bool displayDark() { return false; }
     bool active() { return true; }
     bool wait() { return true; }
     bool contact=false;
@@ -114,6 +115,28 @@ int main() {
         assert(matcher.sent[2]==packet(0xab,{}) && matcher.sent[3]==packet(0x82,{0x78}));
         ui.releaseMatch();
         assert(result==(candidate==id?id:Bytes{}));
+    }
+    // Simulate a long lock screen with a held finger at wake, or cancellation
+    // in darkness. No contact, USB polling or refusal during the dark interval.
+    for (bool cancel : {false,true}) {
+        struct LockUI : UI {
+            int tick=0;
+            bool cancel=false;
+            bool active() { return !(cancel && tick==3000) &&
+                std::chrono::steady_clock::time_point{}+std::chrono::milliseconds(50*tick)<operationDeadline({},true); }
+            bool wait() { ++tick; return active(); }
+            bool displayDark() { return tick>1 && tick<=72000; }
+        } lock;
+        lock.cancel=cancel;
+        Fake fake;
+        fake.responses={packet(4,{15}),packet(4,{}),packet(4,table),packet(4,{}),packet(4,{0}),
+                        packet(4,{1}),packet(4,{0}),packet(4,{1}),packet(4,{0,0}),packet(4,id)};
+        Session<Fake> link{fake,{}, {}};
+        bool ok=matchTouches(link,lock,{id},result,[]{assert(false);},[]{assert(false);return false;});
+        assert(ok==!cancel && result==(cancel?Bytes{}:id));
+        assert(fake.sent.size()==(cancel?5:10) && lock.events==(cancel?"":"D"));
+        assert(lock.tick==(cancel?3000:72003));
+        assert(operationDeadline({},false).time_since_epoch()==std::chrono::minutes(2));
     }
     for (int scenario=0;scenario<5;++scenario) {
         Fake fake; fake.responses.clear(); int misses=0,opens=0;

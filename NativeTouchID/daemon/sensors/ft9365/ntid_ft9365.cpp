@@ -3,6 +3,7 @@
 #include <chrono>
 #include <os/log.h>
 #include <unistd.h>
+#include <sys/sysctl.h>
 
 namespace {
 using namespace ft9365;
@@ -32,9 +33,15 @@ struct UI {
     uint64_t op;
     std::atomic<uint64_t> &current;
     NTIDSensorCallbacks &cb;
-    Clock::time_point deadline = Clock::now()+std::chrono::minutes(2);
+    Clock::time_point deadline;
     bool active() { return current==op && Clock::now()<deadline; }
     bool wait() { usleep(50000); return active(); }
+    bool displayDark() const {
+        // Optional panel signal on Xingyao. Other hosts keep normal polling.
+        uint64_t dark=0;
+        size_t size=sizeof(dark);
+        return sysctlbyname("debug.phxfb_bl_dark",&dark,&size,nullptr,0)==0 && dark!=0;
+    }
     bool contact=false;
     void down() { if (active() && cb.onFingerDown) { contact=true; cb.onFingerDown(); } }
     void releaseMatch() { if (contact) { contact=false; up(); } }
@@ -150,7 +157,7 @@ void NTIDFt9365Sensor::worker() {
         if (job.id && active_!=job.id) continue;
         NTIDUSBDevice usb;
         Link s{usb,{}, {}};
-        UI ui{job.id,active_,callbacks_};
+        UI ui{job.id,active_,callbacks_,operationDeadline(Clock::now(),job.mode==Match || job.mode==Extend)};
         Bytes result;
         bool ok=connectSensor(usb,&s.error);
         if (ok && job.mode==Remove) {
@@ -160,9 +167,6 @@ void NTIDFt9365Sensor::worker() {
         } else if (ok && job.mode==Enroll) {
             ok=enroll(s,ui,result);
         } else if (ok && job.mode==Extend) {
-            // BiometricKit cancels extension explicitly. Do not expire an
-            // active sheet just because its user needed more time.
-            ui.deadline=Clock::time_point::max();
             const auto &g=job.gallery.front();
             ok=runExtension(s,ui,deviceID(g.data),[&](bool matched) {
                 if (!ui.active()) return;

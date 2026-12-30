@@ -2,8 +2,14 @@
 #include "moc.hpp"
 #include <algorithm>
 #include <set>
+#include <chrono>
 
 namespace ft9365 {
+// BiometricKit owns match cancellation. Expiring an idle match locally
+// emits a false rejection and strands the bridge without a sensor worker.
+inline auto operationDeadline(std::chrono::steady_clock::time_point start, bool matching) {
+    return matching ? std::chrono::steady_clock::time_point::max() : start+std::chrono::minutes(2);
+}
 using Slots = std::set<Bytes>;
 inline bool validID(const Bytes &id) {
     return id.size() == 32 && id != Bytes(32, 0) && id != Bytes(32, 255);
@@ -127,7 +133,12 @@ template<class USB, class UI> bool identify(Session<USB> &s, UI &ui, const Slots
     if (!ui.active() || !s.exchange(0x82,{0x78},0)) return false;
     bool lifted = false;
     while (ui.wait()) {
-        if (!s.finger()) return false;
+        if (ui.displayDark()) {
+            ui.releaseMatch();
+            lifted=false;
+            continue;
+        }
+        if (!ui.active() || !s.finger()) return false;
         if (!s.reply[0]) { ui.releaseMatch(); lifted = true; continue; }
         if (!lifted || !ui.active()) continue;
         // Match the enrollment sequence: capture at the first fresh down edge.
