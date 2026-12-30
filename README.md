@@ -1,6 +1,6 @@
 # NativeTouchID · 星耀 14 FT9365
 
-[下载 FT9365 指纹 1.0.1 ZIP](https://github.com/toamdou/NativeTouchID/releases/download/1.0/Xingyao14-Touch-R39-Offline-1.0.zip) · [安装与回退](Tahoe/README.md) · [星耀整机索引](https://github.com/toamdou/xingyao14-macos-tahoe)
+[下载 FT9365 指纹 1.0.1 ZIP](https://github.com/toamdou/NativeTouchID/releases/download/1.0/Xingyao14-Touch-R48-Offline-1.0.zip) · [安装与回退](Tahoe/README.md) · [星耀整机索引](https://github.com/toamdou/xingyao14-macos-tahoe)
 
 **离线安装** · 完整解压 Release 的 Offline ZIP，双击包内 `Install.command`，授权一次即可。无需联网、开发工具或预装 Python。仓库根目录脚本仅接受同目录的离线 ZIP。
 
